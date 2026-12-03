@@ -156,7 +156,7 @@ function getApiBaseUrl(): string {
 
 function buildUserApiUrl(base: string, email: string, apiKey: string): string {
   const url = new URL(base);
-  url.searchParams.set("username", email);
+  url.searchParams.set("email", email);
   url.searchParams.set("password", apiKey);
   return url.toString();
 }

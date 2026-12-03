@@ -4,8 +4,9 @@ import db from "#/lib/db.server";
 import { signAccessToken, signRefreshToken } from "#/utils/jwt.server";
 
 type LoginBody = {
-  username: string;
-  password: string;
+  email?: string;
+  username?: string;
+  password?: string;
 };
 
 type LoginUser = {
@@ -60,17 +61,18 @@ export const Route = createFileRoute("/api/auth/login")({
           );
         }
 
-        const username = body.username?.trim();
-        const password = body.password;
+        const identifier = body?.email ?? body?.username;
+        const email = typeof identifier === "string" ? identifier.trim() : "";
+        const password = body?.password;
 
-        if (!username || !password) {
+        if (!email || typeof password !== "string" || !password) {
           return Response.json(
-            { message: "Username and password are required" },
+            { message: "Email and password are required" },
             { status: 400 },
           );
         }
 
-        const authedUser = await authenticateApiUser(username, password);
+        const authedUser = await authenticateApiUser(email, password);
 
         if (!authedUser) {
           return Response.json(

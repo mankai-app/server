@@ -7,7 +7,7 @@ export const Route = createFileRoute("/api/")({
       GET: () => {
         const response = {
           id: process.env.SERVER_ID?.trim() || "mankai-server",
-          authenticationEnabled: true,
+          authentication: { method: "basic", useEmail: true },
           editorEnabled: true,
           name: "Mankai Server",
           availableGenres: Object.values(Genre).filter((g) => g !== Genre.All),
