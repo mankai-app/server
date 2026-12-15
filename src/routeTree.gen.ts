@@ -15,6 +15,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiIndexRouteImport } from './routes/api/index'
 import { Route as ApiSyncRouteImport } from './routes/api/sync'
 import { Route as ApiSuggestionRouteImport } from './routes/api/suggestion'
+import { Route as ApiSnapshotRouteImport } from './routes/api/snapshot'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
 import { Route as ApiMangaIndexRouteImport } from './routes/api/manga/index'
@@ -68,6 +69,11 @@ const ApiSyncRoute = ApiSyncRouteImport.update({
 const ApiSuggestionRoute = ApiSuggestionRouteImport.update({
   id: '/api/suggestion',
   path: '/api/suggestion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSnapshotRoute = ApiSnapshotRouteImport.update({
+  id: '/api/snapshot',
+  path: '/api/snapshot',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSearchRoute = ApiSearchRouteImport.update({
@@ -209,6 +215,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/dashboard': typeof AuthedDashboardRouteWithChildren
   '/api/search': typeof ApiSearchRoute
+  '/api/snapshot': typeof ApiSnapshotRoute
   '/api/suggestion': typeof ApiSuggestionRoute
   '/api/sync': typeof ApiSyncRoute
   '/api/': typeof ApiIndexRoute
@@ -240,6 +247,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/signup': typeof SignupRoute
   '/api/search': typeof ApiSearchRoute
+  '/api/snapshot': typeof ApiSnapshotRoute
   '/api/suggestion': typeof ApiSuggestionRoute
   '/api/sync': typeof ApiSyncRoute
   '/api': typeof ApiIndexRoute
@@ -274,6 +282,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/_authed/dashboard': typeof AuthedDashboardRouteWithChildren
   '/api/search': typeof ApiSearchRoute
+  '/api/snapshot': typeof ApiSnapshotRoute
   '/api/suggestion': typeof ApiSuggestionRoute
   '/api/sync': typeof ApiSyncRoute
   '/api/': typeof ApiIndexRoute
@@ -308,6 +317,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/dashboard'
     | '/api/search'
+    | '/api/snapshot'
     | '/api/suggestion'
     | '/api/sync'
     | '/api/'
@@ -339,6 +349,7 @@ export interface FileRouteTypes {
     | '/'
     | '/signup'
     | '/api/search'
+    | '/api/snapshot'
     | '/api/suggestion'
     | '/api/sync'
     | '/api'
@@ -372,6 +383,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/_authed/dashboard'
     | '/api/search'
+    | '/api/snapshot'
     | '/api/suggestion'
     | '/api/sync'
     | '/api/'
@@ -405,6 +417,7 @@ export interface RootRouteChildren {
   AuthedRoute: typeof AuthedRouteWithChildren
   SignupRoute: typeof SignupRoute
   ApiSearchRoute: typeof ApiSearchRoute
+  ApiSnapshotRoute: typeof ApiSnapshotRoute
   ApiSuggestionRoute: typeof ApiSuggestionRoute
   ApiSyncRoute: typeof ApiSyncRoute
   ApiIndexRoute: typeof ApiIndexRoute
@@ -470,6 +483,13 @@ declare module '@tanstack/react-router' {
       path: '/api/suggestion'
       fullPath: '/api/suggestion'
       preLoaderRoute: typeof ApiSuggestionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/snapshot': {
+      id: '/api/snapshot'
+      path: '/api/snapshot'
+      fullPath: '/api/snapshot'
+      preLoaderRoute: typeof ApiSnapshotRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/search': {
@@ -686,6 +706,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthedRoute: AuthedRouteWithChildren,
   SignupRoute: SignupRoute,
   ApiSearchRoute: ApiSearchRoute,
+  ApiSnapshotRoute: ApiSnapshotRoute,
   ApiSuggestionRoute: ApiSuggestionRoute,
   ApiSyncRoute: ApiSyncRoute,
   ApiIndexRoute: ApiIndexRoute,

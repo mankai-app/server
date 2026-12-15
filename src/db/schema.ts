@@ -14,7 +14,7 @@ import {
   foreignKey,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import type { LatestChapter } from "#/utils/syncProtocol.ts";
+import type { LatestChapter, MangaSnapshot } from "#/utils/syncProtocol.ts";
 import { Genre } from "#/utils/types.ts";
 
 // User
@@ -352,48 +352,83 @@ export const syncAccount = pgTable("sync_account", {
   progressClearRevision: bigint("progress_clear_revision", { mode: "number" }),
 });
 
-const syncItemColumns = () => ({
+const syncChangeColumns = () => ({
   account: text("user_id")
     .notNull()
     .references(() => syncAccount.account, { onDelete: "cascade" }),
-  sourceId: text("source_id").notNull(),
   revision: bigint("revision", { mode: "number" }).notNull(),
   datetime: bigint("datetime", { mode: "number" }).notNull(),
   deleted: boolean("deleted").notNull(),
 });
 
-const syncPluginColumns = () => ({
-  ...syncItemColumns(),
-  url: text("url"),
-  type: text("type"),
+const syncItemColumns = () => ({
+  ...syncChangeColumns(),
+  pluginId: text("plugin_id").notNull(),
 });
 
-export const syncPlugin = pgTable("sync_plugin", syncPluginColumns(), (t) => [
-  primaryKey({ columns: [t.account, t.sourceId] }),
-  index("sync_plugin_revision_idx").on(t.account, t.revision),
-]);
+export const syncPlugin = pgTable(
+  "sync_plugin",
+  {
+    ...syncItemColumns(),
+    url: text("url"),
+    type: text("type"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.account, t.pluginId] }),
+    index("sync_plugin_revision_idx").on(t.account, t.revision),
+  ],
+);
 
 export const syncBrowsablePlugin = pgTable(
   "sync_browsable_plugin",
-  syncPluginColumns(),
+  {
+    ...syncItemColumns(),
+    data: text("data"),
+    type: text("type"),
+  },
   (t) => [
-    primaryKey({ columns: [t.account, t.sourceId] }),
+    primaryKey({ columns: [t.account, t.pluginId] }),
     index("sync_browsable_plugin_revision_idx").on(t.account, t.revision),
   ],
 );
 
-export const syncLibrary = pgTable(
-  "sync_library",
+export const syncSavedManga = pgTable(
+  "sync_saved_manga",
   {
     ...syncItemColumns(),
     mangaId: text("manga_id").notNull(),
     updates: boolean("updates"),
     latestChapter: jsonb("latest_chapter").$type<LatestChapter>(),
+    collectionId: text("collection_id"),
   },
   (t) => [
-    primaryKey({ columns: [t.account, t.sourceId, t.mangaId] }),
-    index("sync_library_revision_idx").on(t.account, t.revision),
+    primaryKey({ columns: [t.account, t.pluginId, t.mangaId] }),
+    index("sync_saved_manga_revision_idx").on(t.account, t.revision),
   ],
+);
+
+export const syncCollection = pgTable(
+  "sync_collection",
+  {
+    ...syncChangeColumns(),
+    id: text("id").notNull(),
+    name: text("name"),
+    icon: text("icon"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.account, t.id] }),
+    index("sync_collection_revision_idx").on(t.account, t.revision),
+  ],
+);
+
+export const syncMangaSnapshot = pgTable(
+  "sync_manga_snapshot",
+  {
+    pluginId: text("plugin_id").notNull(),
+    mangaId: text("manga_id").notNull(),
+    data: jsonb("data").$type<MangaSnapshot>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.pluginId, t.mangaId] })],
 );
 
 export const syncProgress = pgTable(
@@ -406,7 +441,7 @@ export const syncProgress = pgTable(
     page: bigint("page", { mode: "number" }),
   },
   (t) => [
-    primaryKey({ columns: [t.account, t.sourceId, t.mangaId] }),
+    primaryKey({ columns: [t.account, t.pluginId, t.mangaId] }),
     index("sync_progress_revision_idx").on(t.account, t.revision),
   ],
 );

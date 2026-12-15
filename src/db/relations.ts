@@ -11,9 +11,13 @@ const relations = defineRelations(schema, (r) => ({
       from: r.syncAccount.account,
       to: r.syncBrowsablePlugin.account,
     }),
-    library: r.many.syncLibrary({
+    savedManga: r.many.syncSavedManga({
       from: r.syncAccount.account,
-      to: r.syncLibrary.account,
+      to: r.syncSavedManga.account,
+    }),
+    collections: r.many.syncCollection({
+      from: r.syncAccount.account,
+      to: r.syncCollection.account,
     }),
     progress: r.many.syncProgress({
       from: r.syncAccount.account,

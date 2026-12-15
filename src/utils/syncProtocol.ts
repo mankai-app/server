@@ -8,12 +8,17 @@ const uriPattern =
   /^(?:[a-z][a-z0-9+\-.]*:)(?:\/?\/(?:(?:[a-z0-9\-._~!$&'()*+,;=:]|%[0-9a-f]{2})*@)?(?:\[(?:(?:(?:(?:[0-9a-f]{1,4}:){6}|::(?:[0-9a-f]{1,4}:){5}|(?:[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){4}|(?:(?:[0-9a-f]{1,4}:){0,1}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){3}|(?:(?:[0-9a-f]{1,4}:){0,2}[0-9a-f]{1,4})?::(?:[0-9a-f]{1,4}:){2}|(?:(?:[0-9a-f]{1,4}:){0,3}[0-9a-f]{1,4})?::[0-9a-f]{1,4}:|(?:(?:[0-9a-f]{1,4}:){0,4}[0-9a-f]{1,4})?::)(?:[0-9a-f]{1,4}:[0-9a-f]{1,4}|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?))|(?:(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4})?::[0-9a-f]{1,4}|(?:(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4})?::)|[Vv][0-9a-f]+\.[a-z0-9\-._~!$&'()*+,;=:]+)\]|(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)|(?:[a-z0-9\-._~!$&'()*+,;=]|%[0-9a-f]{2})*)(?::\d*)?(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*|\/(?:(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*)?|(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})+(?:\/(?:[a-z0-9\-._~!$&'()*+,;=:@]|%[0-9a-f]{2})*)*)(?:\?(?:[a-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9a-f]{2})*)?(?:#(?:[a-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9a-f]{2})*)?$/i;
 
 const id = z.string().min(1).max(512);
-const pluginKey = z.strictObject({ sourceId: id });
+const pluginKey = z.strictObject({ pluginId: id });
 const pluginPayload = z.strictObject({
   url: z.string().max(16384).regex(uriPattern),
   type: z.string().max(64),
 });
-const mangaKey = z.strictObject({ sourceId: id, mangaId: id });
+const browsablePluginPayload = z.strictObject({
+  data: z.string().max(16384),
+  type: z.string().max(64),
+});
+const mangaKey = z.strictObject({ pluginId: id, mangaId: id });
+const collectionKey = z.strictObject({ id });
 const common = {
   operationId: z.string().min(1).max(128),
   datetime: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
@@ -39,16 +44,27 @@ export const mutationSchema = z.union([
     type: z.literal("browsableplugin"),
     action: z.literal("upsert"),
     key: pluginKey,
-    payload: pluginPayload,
+    payload: browsablePluginPayload,
   }),
   z.strictObject({
     ...common,
-    type: z.literal("library"),
+    type: z.literal("savedManga"),
     action: z.literal("upsert"),
     key: mangaKey,
     payload: z.strictObject({
       updates: z.boolean(),
       latestChapter: latestChapterSchema,
+      collectionId: id.nullable().default(null),
+    }),
+  }),
+  z.strictObject({
+    ...common,
+    type: z.literal("collection"),
+    action: z.literal("upsert"),
+    key: collectionKey,
+    payload: z.strictObject({
+      name: z.string().max(1024),
+      icon: z.string().max(16384),
     }),
   }),
   z.strictObject({
@@ -76,9 +92,15 @@ export const mutationSchema = z.union([
   }),
   z.strictObject({
     ...common,
-    type: z.enum(["library", "progress"]),
+    type: z.enum(["savedManga", "progress"]),
     action: z.literal("delete"),
     key: mangaKey,
+  }),
+  z.strictObject({
+    ...common,
+    type: z.literal("collection"),
+    action: z.literal("delete"),
+    key: collectionKey,
   }),
   z.strictObject({
     ...common,
@@ -97,11 +119,9 @@ export type Result = {
   current?: Change;
 };
 export type Target =
-  | { type: "plugin" | "browsableplugin"; key: { sourceId: string } }
-  | {
-      type: "library" | "progress";
-      key: { sourceId: string; mangaId: string };
-    };
+  | { type: "plugin" | "browsableplugin"; key: z.infer<typeof pluginKey> }
+  | { type: "collection"; key: z.infer<typeof collectionKey> }
+  | { type: "savedManga" | "progress"; key: MangaKey };
 
 export const syncRequestSchema = z.strictObject({
   cursor: z.string().max(2048).nullable(),
@@ -116,6 +136,42 @@ export type SyncResponse = {
   nextCursor: string;
   hasMore: boolean;
 };
+
+const snapshotChapter = latestChapterSchema.extend({
+  localizations: z
+    .record(z.string(), z.strictObject({ title: z.string().optional() }))
+    .optional(),
+});
+
+const mangaFields = {
+  title: z.string().optional(),
+  cover: z.string().optional(),
+  status: z.literal([0, 1, 2]).optional(),
+  latestChapter: snapshotChapter.optional(),
+  meta: z.string().optional(),
+};
+
+const mangaSnapshot = z.strictObject({
+  id,
+  ...mangaFields,
+  localizations: z.record(z.string(), z.strictObject(mangaFields)).optional(),
+});
+
+const mangaSnapshotEntry = z.strictObject({
+  pluginId: id,
+  manga: mangaSnapshot,
+});
+
+export type MangaKey = z.infer<typeof mangaKey>;
+export type MangaSnapshot = z.infer<typeof mangaSnapshot>;
+export type MangaSnapshotEntry = z.infer<typeof mangaSnapshotEntry>;
+
+export const updateMangaSnapshotsSchema = z
+  .array(mangaSnapshotEntry)
+  .max(SYNC_MAX_MUTATIONS);
+export const fetchMangaSnapshotsSchema = z
+  .array(mangaKey)
+  .max(SYNC_MAX_MUTATIONS);
 
 export class SyncError extends Error {}
 export class SyncUnauthorizedError extends Error {}
