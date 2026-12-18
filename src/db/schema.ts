@@ -424,11 +424,14 @@ export const syncCollection = pgTable(
 export const syncMangaSnapshot = pgTable(
   "sync_manga_snapshot",
   {
+    account: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     pluginId: text("plugin_id").notNull(),
     mangaId: text("manga_id").notNull(),
     data: jsonb("data").$type<MangaSnapshot>().notNull(),
   },
-  (t) => [primaryKey({ columns: [t.pluginId, t.mangaId] })],
+  (t) => [primaryKey({ columns: [t.account, t.pluginId, t.mangaId] })],
 );
 
 export const syncProgress = pgTable(

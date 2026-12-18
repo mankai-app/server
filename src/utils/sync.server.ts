@@ -588,7 +588,7 @@ export function createSyncStore(
       const rows = new Map<string, typeof mangaSnapshots.$inferInsert>();
       for (const { pluginId, manga } of snapshots) {
         const key = { pluginId, mangaId: manga.id };
-        rows.set(snapshotKey(key), { ...key, data: manga });
+        rows.set(snapshotKey(key), { account, ...key, data: manga });
       }
       const orderedRows = [...rows.keys()].sort().map((key) => rows.get(key)!);
 
@@ -596,7 +596,11 @@ export function createSyncStore(
         .insert(mangaSnapshots)
         .values(orderedRows)
         .onConflictDoUpdate({
-          target: [mangaSnapshots.pluginId, mangaSnapshots.mangaId],
+          target: [
+            mangaSnapshots.account,
+            mangaSnapshots.pluginId,
+            mangaSnapshots.mangaId,
+          ],
           set: { data: sql`excluded.data` },
         });
     });
@@ -617,7 +621,10 @@ export function createSyncStore(
         .select()
         .from(mangaSnapshots)
         .where(
-          sql`(${mangaSnapshots.pluginId}, ${mangaSnapshots.mangaId}) in (${sql.join(pairs, sql`, `)})`,
+          and(
+            eq(mangaSnapshots.account, account),
+            sql`(${mangaSnapshots.pluginId}, ${mangaSnapshots.mangaId}) in (${sql.join(pairs, sql`, `)})`,
+          ),
         );
       const snapshots = new Map(
         rows.map(({ pluginId, mangaId, data }) => [
