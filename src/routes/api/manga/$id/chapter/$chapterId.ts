@@ -27,9 +27,12 @@ export const Route = createFileRoute("/api/manga/$id/chapter/$chapterId")({
           return new Response("Not found", { status: 404 });
         }
 
-        const urls = row.images.map((img) => `/image/chapter/${img.id}.webp`);
+        const images = row.images.map(({ id }) => ({
+          id,
+          url: `/image/chapter/${id}.webp`,
+        }));
 
-        return Response.json(urls);
+        return Response.json(images);
       },
     },
   },
