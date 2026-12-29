@@ -23,6 +23,10 @@ const relations = defineRelations(schema, (r) => ({
       from: r.syncAccount.account,
       to: r.syncProgress.account,
     }),
+    readingTime: r.many.syncReadingTime({
+      from: r.syncAccount.account,
+      to: r.syncReadingTime.account,
+    }),
   },
   user: {
     createdManga: r.many.manga(),

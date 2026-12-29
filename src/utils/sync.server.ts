@@ -10,6 +10,7 @@ import {
   syncMangaSnapshot as mangaSnapshots,
   syncSavedManga as savedManga,
   syncProgress as progress,
+  syncReadingTime as readingTime,
 } from "#/db/schema.ts";
 import {
   mutationSchema,
@@ -48,6 +49,7 @@ const targetKey = (target: Target) =>
     target.type,
     "id" in target.key ? target.key.id : target.key.pluginId,
     "mangaId" in target.key ? target.key.mangaId : null,
+    "hour" in target.key ? target.key.hour : null,
   ]);
 
 const snapshotKey = ({ pluginId, mangaId }: MangaKey) =>
@@ -106,7 +108,12 @@ function collectionChange(row: typeof collections.$inferSelect): Change {
     : {
         ...base,
         action: "upsert",
-        payload: { name: row.name!, icon: row.icon! },
+        payload: {
+          name: row.name,
+          icon: row.icon,
+          color: row.color,
+          isPrivate: row.isPrivate,
+        },
       };
 }
 
@@ -146,17 +153,48 @@ function progressChange(row: typeof progress.$inferSelect): Change {
           chapterId: row.chapterId!,
           chapterTitle: row.chapterTitle,
           page: row.page!,
+          percentage: row.percentage,
         },
       };
 }
 
-function clearChange(state: typeof accounts.$inferSelect): Change | undefined {
-  if (state.progressClearRevision === null) return;
+function readingTimeChange(row: typeof readingTime.$inferSelect): Change {
+  const base = {
+    ...metadata(row),
+    type: "readingTime" as const,
+    key: { pluginId: row.pluginId, mangaId: row.mangaId, hour: row.hour },
+  };
+
+  return row.deleted
+    ? { ...base, action: "delete" }
+    : {
+        ...base,
+        action: "upsert",
+        payload: {
+          duration: row.duration!,
+        },
+      };
+}
+
+function clearChange(
+  state: typeof accounts.$inferSelect,
+  type: "progress" | "readingTime",
+): Change | undefined {
+  const revision =
+    type === "progress"
+      ? state.progressClearRevision
+      : state.readingTimeClearRevision;
+  if (revision === null) return;
+
+  const datetime =
+    type === "progress"
+      ? state.progressClearDatetime!
+      : state.readingTimeClearDatetime!;
 
   return {
-    revision: String(state.progressClearRevision),
-    datetime: state.progressClearDatetime!,
-    type: "progress",
+    revision: String(revision),
+    datetime,
+    type,
     action: "clear",
   };
 }
@@ -232,6 +270,7 @@ export function createSyncStore(
         collection: [] as string[],
         savedManga: [] as SQL[],
         progress: [] as SQL[],
+        readingTime: [] as SQL[],
       };
 
       for (const mutation of mutations) {
@@ -244,6 +283,10 @@ export function createSyncStore(
           mutation.type === "browsableplugin"
         ) {
           keys[mutation.type].push(mutation.key.pluginId);
+        } else if (mutation.type === "readingTime") {
+          keys.readingTime.push(
+            sql`(${mutation.key.pluginId}, ${mutation.key.mangaId}, ${mutation.key.hour})`,
+          );
         } else {
           keys[mutation.type].push(
             sql`(${mutation.key.pluginId}, ${mutation.key.mangaId})`,
@@ -258,6 +301,14 @@ export function createSyncStore(
       ) =>
         pairs.length
           ? sql`(${table.pluginId}, ${table.mangaId}) in (${sql.join(pairs, sql`, `)})`
+          : sql`false`;
+
+      const matchReadingTimeKeys = (
+        table: typeof readingTime,
+        triples: SQL[],
+      ) =>
+        triples.length
+          ? sql`(${table.pluginId}, ${table.mangaId}, ${table.hour}) in (${sql.join(triples, sql`, `)})`
           : sql`false`;
 
       // First read: account metadata and all mutation targets in one SQL statement.
@@ -275,6 +326,11 @@ export function createSyncStore(
           progress: {
             where: { RAW: (table) => matchKeys(table, keys.progress) },
           },
+          readingTime: {
+            where: {
+              RAW: (table) => matchReadingTimeKeys(table, keys.readingTime),
+            },
+          },
         },
       });
 
@@ -283,6 +339,8 @@ export function createSyncStore(
         revision: 0,
         progressClearDatetime: null,
         progressClearRevision: null,
+        readingTimeClearDatetime: null,
+        readingTimeClearRevision: null,
       };
 
       if (after > state.revision)
@@ -297,6 +355,7 @@ export function createSyncStore(
         ...(loaded?.collections ?? []).map(collectionChange),
         ...(loaded?.savedManga ?? []).map(savedMangaChange),
         ...(loaded?.progress ?? []).map(progressChange),
+        ...(loaded?.readingTime ?? []).map(readingTimeChange),
       ]) {
         if (change.action !== "clear")
           currentRows.set(targetKey(change), change);
@@ -304,22 +363,32 @@ export function createSyncStore(
 
       const current = (target: Target): Change | undefined => {
         const row = currentRows.get(targetKey(target));
-        const clear =
-          target.type === "progress" ? clearChange(state) : undefined;
 
-        // A clear also rejects late progress whose keys were absent when it ran.
-        if (
-          target.type === "progress" &&
-          clear &&
-          (!row || row.datetime <= clear.datetime)
-        ) {
-          return {
-            revision: clear.revision,
-            datetime: clear.datetime,
-            type: "progress",
-            action: "delete",
-            key: target.key,
-          };
+        if (target.type === "progress") {
+          const clear = clearChange(state, "progress");
+
+          // A clear also rejects late items whose keys were absent when it ran.
+          if (clear && (!row || row.datetime <= clear.datetime)) {
+            return {
+              revision: clear.revision,
+              datetime: clear.datetime,
+              type: "progress",
+              action: "delete",
+              key: target.key,
+            };
+          }
+        } else if (target.type === "readingTime") {
+          const clear = clearChange(state, "readingTime");
+
+          if (clear && (!row || row.datetime <= clear.datetime)) {
+            return {
+              revision: clear.revision,
+              datetime: clear.datetime,
+              type: "readingTime",
+              action: "delete",
+              key: target.key,
+            };
+          }
         }
 
         return row;
@@ -359,14 +428,28 @@ export function createSyncStore(
 
         const target = mutation.action === "clear" ? undefined : mutation;
 
-        const existing = target ? current(target) : clearChange(state);
-        // Newer datetimes win; ties favor deletes. Identical retries remain ignored.
+        const existing =
+          mutation.action === "clear"
+            ? clearChange(state, mutation.type)
+            : current(mutation);
+        const clearedAt =
+          mutation.type === "readingTime"
+            ? state.readingTimeClearDatetime
+            : null;
+        // Delta adds must be newer than any readingTime clear,
+        // otherwise they always apply to live rows and must be newer than tombstones.
+        // Normal mutations use datetime LWW, and ties favor deletes. Identical retries remain ignored.
         const wins =
-          !existing ||
-          mutation.datetime > existing.datetime ||
-          (mutation.datetime === existing.datetime &&
-            mutation.action === "delete" &&
-            existing.action === "upsert");
+          mutation.action === "add"
+            ? (clearedAt === null || mutation.datetime > clearedAt) &&
+              (!existing ||
+                existing.action === "upsert" ||
+                mutation.datetime > existing.datetime)
+            : !existing ||
+              mutation.datetime > existing.datetime ||
+              (mutation.datetime === existing.datetime &&
+                mutation.action === "delete" &&
+                existing.action === "upsert");
 
         if (!wins)
           return {
@@ -379,26 +462,49 @@ export function createSyncStore(
         const revision = await nextRevision();
 
         if (mutation.action === "clear") {
-          state.progressClearDatetime = mutation.datetime;
-          state.progressClearRevision = revision;
+          if (mutation.type === "progress") {
+            state.progressClearDatetime = mutation.datetime;
+            state.progressClearRevision = revision;
 
-          await tx
-            .update(accounts)
-            .set({
-              progressClearDatetime: state.progressClearDatetime,
-              progressClearRevision: state.progressClearRevision,
-            })
-            .where(eq(accounts.account, account));
+            await tx
+              .update(accounts)
+              .set({
+                progressClearDatetime: state.progressClearDatetime,
+                progressClearRevision: state.progressClearRevision,
+              })
+              .where(eq(accounts.account, account));
 
-          // The retained clear marker covers these keys, so old progress rows can be removed.
-          await tx
-            .delete(progress)
-            .where(
-              and(
-                eq(progress.account, account),
-                lte(progress.datetime, mutation.datetime),
-              ),
-            );
+            // The retained clear marker covers these keys, so old progress rows can be removed.
+            await tx
+              .delete(progress)
+              .where(
+                and(
+                  eq(progress.account, account),
+                  lte(progress.datetime, mutation.datetime),
+                ),
+              );
+          } else {
+            state.readingTimeClearDatetime = mutation.datetime;
+            state.readingTimeClearRevision = revision;
+
+            await tx
+              .update(accounts)
+              .set({
+                readingTimeClearDatetime: state.readingTimeClearDatetime,
+                readingTimeClearRevision: state.readingTimeClearRevision,
+              })
+              .where(eq(accounts.account, account));
+
+            // The retained clear marker covers these keys, so old readingTime rows can be removed.
+            await tx
+              .delete(readingTime)
+              .where(
+                and(
+                  eq(readingTime.account, account),
+                  lte(readingTime.datetime, mutation.datetime),
+                ),
+              );
+          }
         } else {
           const base = {
             account,
@@ -445,7 +551,7 @@ export function createSyncStore(
               ...mutation.key,
               ...(mutation.action === "upsert"
                 ? mutation.payload
-                : { name: null, icon: null }),
+                : { name: null, icon: null, color: null, isPrivate: null }),
             };
 
             await tx
@@ -475,13 +581,76 @@ export function createSyncStore(
                 ],
                 set: row,
               });
+          } else if (mutation.type === "readingTime") {
+            const effectiveDatetime =
+              mutation.action === "add" &&
+              existing?.type === "readingTime" &&
+              existing.action === "upsert"
+                ? Math.max(existing.datetime, mutation.datetime)
+                : mutation.datetime;
+            const duration =
+              mutation.action === "delete"
+                ? null
+                : mutation.action === "add" &&
+                    existing?.type === "readingTime" &&
+                    existing.action === "upsert"
+                  ? Math.min(
+                      Number.MAX_SAFE_INTEGER,
+                      existing.payload.duration + mutation.payload.duration,
+                    )
+                  : mutation.payload.duration;
+
+            const row = {
+              ...base,
+              datetime: effectiveDatetime,
+              ...mutation.key,
+              duration,
+            };
+
+            await tx
+              .insert(readingTime)
+              .values(row)
+              .onConflictDoUpdate({
+                target: [
+                  readingTime.account,
+                  readingTime.pluginId,
+                  readingTime.mangaId,
+                  readingTime.hour,
+                ],
+                set: row,
+              });
+
+            currentRows.set(
+              targetKey(mutation),
+              mutation.action === "delete"
+                ? {
+                    revision: String(revision),
+                    datetime: effectiveDatetime,
+                    type: "readingTime",
+                    action: "delete",
+                    key: mutation.key,
+                  }
+                : {
+                    revision: String(revision),
+                    datetime: effectiveDatetime,
+                    type: "readingTime",
+                    action: "upsert",
+                    key: mutation.key,
+                    payload: { duration: duration! },
+                  },
+            );
           } else {
             const row = {
               ...base,
               ...mutation.key,
               ...(mutation.action === "upsert"
                 ? mutation.payload
-                : { chapterId: null, chapterTitle: null, page: null }),
+                : {
+                    chapterId: null,
+                    chapterTitle: null,
+                    page: null,
+                    percentage: null,
+                  }),
             };
 
             await tx
@@ -493,11 +662,13 @@ export function createSyncStore(
               });
           }
 
-          const { operationId: _operationId, ...change } = mutation;
-          currentRows.set(targetKey(mutation), {
-            ...change,
-            revision: String(revision),
-          });
+          if (mutation.type !== "readingTime") {
+            const { operationId: _operationId, ...change } = mutation;
+            currentRows.set(targetKey(mutation), {
+              ...change,
+              revision: String(revision),
+            });
+          }
         }
 
         return { operationId, status: "applied", revision: String(revision) };
@@ -544,6 +715,11 @@ export function createSyncStore(
                   orderBy: { revision: "asc" },
                   limit: limit + 1,
                 },
+                readingTime: {
+                  where: { revision: { gt: after } },
+                  orderBy: { revision: "asc" },
+                  limit: limit + 1,
+                },
               },
             });
 
@@ -553,10 +729,13 @@ export function createSyncStore(
         ...(pageState?.collections ?? []).map(collectionChange),
         ...(pageState?.savedManga ?? []).map(savedMangaChange),
         ...(pageState?.progress ?? []).map(progressChange),
+        ...(pageState?.readingTime ?? []).map(readingTimeChange),
       ];
 
-      const clear = clearChange(state);
-      if (clear && Number(clear.revision) > after) pending.push(clear);
+      for (const type of ["progress", "readingTime"] as const) {
+        const clear = clearChange(state, type);
+        if (clear && Number(clear.revision) > after) pending.push(clear);
+      }
 
       pending.sort((a, b) => Number(a.revision) - Number(b.revision));
       const page = pending.slice(0, limit);

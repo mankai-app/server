@@ -18,6 +18,11 @@ const browsablePluginPayload = z.strictObject({
   type: z.string().max(64),
 });
 const mangaKey = z.strictObject({ pluginId: id, mangaId: id });
+const readingTimeKey = z.strictObject({
+  pluginId: id,
+  mangaId: id,
+  hour: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+});
 const collectionKey = z.strictObject({ id });
 const common = {
   operationId: z.string().min(1).max(128),
@@ -63,8 +68,10 @@ export const mutationSchema = z.union([
     action: z.literal("upsert"),
     key: collectionKey,
     payload: z.strictObject({
-      name: z.string().max(1024),
-      icon: z.string().max(16384),
+      name: z.string().max(1024).nullable().default(null),
+      icon: z.string().max(16384).nullable().default(null),
+      color: z.string().max(64).nullable().default(null),
+      isPrivate: z.boolean().nullable().default(null),
     }),
   }),
   z.strictObject({
@@ -76,6 +83,25 @@ export const mutationSchema = z.union([
       chapterId: id,
       chapterTitle: z.string().max(1024).nullable(),
       page: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      percentage: z.number().min(0).max(1).nullable().default(null),
+    }),
+  }),
+  z.strictObject({
+    ...common,
+    type: z.literal("readingTime"),
+    action: z.literal("upsert"),
+    key: readingTimeKey,
+    payload: z.strictObject({
+      duration: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    }),
+  }),
+  z.strictObject({
+    ...common,
+    type: z.literal("readingTime"),
+    action: z.literal("add"),
+    key: readingTimeKey,
+    payload: z.strictObject({
+      duration: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
     }),
   }),
   z.strictObject({
@@ -104,13 +130,23 @@ export const mutationSchema = z.union([
   }),
   z.strictObject({
     ...common,
-    type: z.literal("progress"),
+    type: z.literal("readingTime"),
+    action: z.literal("delete"),
+    key: readingTimeKey,
+  }),
+  z.strictObject({
+    ...common,
+    type: z.enum(["progress", "readingTime"]),
     action: z.literal("clear"),
   }),
 ]);
 
 export type Mutation = z.infer<typeof mutationSchema>;
-type State<T> = T extends unknown ? Omit<T, "operationId"> : never;
+type State<T> = T extends { action: "add" }
+  ? never
+  : T extends unknown
+    ? Omit<T, "operationId">
+    : never;
 export type Change = State<Mutation> & { revision: string };
 export type Result = {
   operationId: string | null;
@@ -121,7 +157,8 @@ export type Result = {
 export type Target =
   | { type: "plugin" | "browsableplugin"; key: z.infer<typeof pluginKey> }
   | { type: "collection"; key: z.infer<typeof collectionKey> }
-  | { type: "savedManga" | "progress"; key: MangaKey };
+  | { type: "savedManga" | "progress"; key: MangaKey }
+  | { type: "readingTime"; key: z.infer<typeof readingTimeKey> };
 
 export const syncRequestSchema = z.strictObject({
   cursor: z.string().max(2048).nullable(),

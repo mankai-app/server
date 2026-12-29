@@ -1,6 +1,7 @@
 import {
   pgTable,
   bigint,
+  doublePrecision,
   jsonb,
   pgEnum,
   text,
@@ -350,6 +351,12 @@ export const syncAccount = pgTable("sync_account", {
   revision: bigint("revision", { mode: "number" }).notNull().default(0),
   progressClearDatetime: bigint("progress_clear_datetime", { mode: "number" }),
   progressClearRevision: bigint("progress_clear_revision", { mode: "number" }),
+  readingTimeClearDatetime: bigint("reading_time_clear_datetime", {
+    mode: "number",
+  }),
+  readingTimeClearRevision: bigint("reading_time_clear_revision", {
+    mode: "number",
+  }),
 });
 
 const syncChangeColumns = () => ({
@@ -414,6 +421,8 @@ export const syncCollection = pgTable(
     id: text("id").notNull(),
     name: text("name"),
     icon: text("icon"),
+    color: text("color"),
+    isPrivate: boolean("is_private"),
   },
   (t) => [
     primaryKey({ columns: [t.account, t.id] }),
@@ -442,9 +451,24 @@ export const syncProgress = pgTable(
     chapterId: text("chapter_id"),
     chapterTitle: text("chapter_title"),
     page: bigint("page", { mode: "number" }),
+    percentage: doublePrecision("percentage"),
   },
   (t) => [
     primaryKey({ columns: [t.account, t.pluginId, t.mangaId] }),
     index("sync_progress_revision_idx").on(t.account, t.revision),
+  ],
+);
+
+export const syncReadingTime = pgTable(
+  "sync_reading_time",
+  {
+    ...syncItemColumns(),
+    mangaId: text("manga_id").notNull(),
+    hour: bigint("hour", { mode: "number" }).notNull(),
+    duration: bigint("duration", { mode: "number" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.account, t.pluginId, t.mangaId, t.hour] }),
+    index("sync_reading_time_revision_idx").on(t.account, t.revision),
   ],
 );
