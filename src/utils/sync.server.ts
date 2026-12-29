@@ -153,7 +153,7 @@ function progressChange(row: typeof progress.$inferSelect): Change {
           chapterId: row.chapterId!,
           chapterTitle: row.chapterTitle,
           page: row.page!,
-          percentage: row.percentage,
+          percentage: row.percentage ?? 0,
         },
       };
 }

@@ -83,7 +83,7 @@ export const mutationSchema = z.union([
       chapterId: id,
       chapterTitle: z.string().max(1024).nullable(),
       page: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-      percentage: z.number().min(0).max(1).nullable().default(null),
+      percentage: z.number().min(0).max(1),
     }),
   }),
   z.strictObject({
