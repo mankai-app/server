@@ -19,14 +19,13 @@ import {
   type DashboardNavContextValue,
   type NavItem,
 } from "#/context/DashboardNav";
-import TrackMangaModal from "#/modals/TrackMangaModal.tsx";
 import UpsertUserModal from "#/modals/UpsertUserModal.tsx";
 import UpsertMangaModal from "#/modals/UpsertMangaModal.tsx";
 import { logoutFn } from "#/utils/auth.functions";
 
 import styles from "./dashboard.module.scss";
 
-export type DashboardSection = "manga" | "tracker" | "user";
+export type DashboardSection = "manga" | "user";
 
 export const Route = createFileRoute("/_authed/dashboard")({
   component: DashboardLayout,
@@ -34,7 +33,6 @@ export const Route = createFileRoute("/_authed/dashboard")({
 
 function getDashboardSection(pathname: string): DashboardSection {
   if (pathname.startsWith("/dashboard/user")) return "user";
-  if (pathname.startsWith("/dashboard/tracker")) return "tracker";
   return "manga";
 }
 
@@ -45,13 +43,11 @@ function DashboardLayout() {
   const navigate = useNavigate();
   const [showCreateManga, setShowCreateManga] = useState(false);
   const [showCreateUser, setShowCreateUser] = useState(false);
-  const [showTrackManga, setShowTrackManga] = useState(false);
   const [navItems, setNavItems] = useState<NavItem[]>([]);
   const { user } = Route.useRouteContext();
 
   const section = getDashboardSection(location.pathname);
   const isUserSection = section === "user";
-  const isTrackerSection = section === "tracker";
   const isAdmin = user.role === "admin";
 
   const searchParams = useSearch({ strict: false });
@@ -92,11 +88,7 @@ function DashboardLayout() {
               <span className={styles.title}>Mankai</span>
             </Link>
 
-            {isTrackerSection ? (
-              <div className={styles.searchSpacer} />
-            ) : (
-              <SearchBar kind={isUserSection ? "user" : "manga"} />
-            )}
+            <SearchBar kind={isUserSection ? "user" : "manga"} />
 
             <div className={styles.actions}>
               <ThemeToggle />
@@ -125,20 +117,12 @@ function DashboardLayout() {
                     label: "Manga",
                   },
                   {
-                    value: "tracker",
-                    label: "Tracker",
-                  },
-                  {
                     value: "user",
                     label: "User",
                   },
                 ]}
                 value={section}
                 onChange={(value) => {
-                  if (value === "tracker") {
-                    navigate({ to: "/dashboard/tracker" });
-                    return;
-                  }
                   navigate({
                     to: value === "user" ? "/dashboard/user" : "/dashboard",
                   });
@@ -172,7 +156,7 @@ function DashboardLayout() {
                   ))}
                 </ul>
               )}
-              {!isTrackerSection && activeSearch && (
+              {activeSearch && (
                 <div className={styles.searchLabel}>
                   <span className={styles.searchLabelText}>Search:</span>
                   <span className={styles.searchLabelQuery}>
@@ -194,9 +178,7 @@ function DashboardLayout() {
               type="button"
               disabled={isUserSection && !isAdmin}
               onClick={() => {
-                if (isTrackerSection) {
-                  setShowTrackManga(true);
-                } else if (isUserSection) {
+                if (isUserSection) {
                   setShowCreateUser(true);
                 } else {
                   setShowCreateManga(true);
@@ -204,11 +186,7 @@ function DashboardLayout() {
               }}
             >
               <Plus size={18} />
-              {isTrackerSection
-                ? "Track manga"
-                : isUserSection
-                  ? "Create User"
-                  : "Create Manga"}
+              {isUserSection ? "Create User" : "Create Manga"}
             </button>
           </nav>
           <Outlet />
@@ -229,10 +207,6 @@ function DashboardLayout() {
 
       {showCreateUser && (
         <UpsertUserModal onClose={() => setShowCreateUser(false)} />
-      )}
-
-      {showTrackManga && (
-        <TrackMangaModal onClose={() => setShowTrackManga(false)} />
       )}
     </div>
   );

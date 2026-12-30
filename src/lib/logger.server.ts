@@ -30,4 +30,3 @@ export const logger = pino({
 });
 
 export const apiLogger = logger.child({ name: "api" });
-export const trackerLogger = logger.child({ name: "tracker" });
