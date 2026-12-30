@@ -1,7 +1,6 @@
 import {
   pgTable,
   bigint,
-  doublePrecision,
   jsonb,
   pgEnum,
   text,
@@ -254,8 +253,10 @@ export const syncProgress = pgTable(
     mangaId: text("manga_id").notNull(),
     chapterId: text("chapter_id"),
     chapterTitle: text("chapter_title"),
+    chapterIndex: bigint("chapter_index", { mode: "number" }),
+    chapterCount: bigint("chapter_count", { mode: "number" }),
     page: bigint("page", { mode: "number" }),
-    percentage: doublePrecision("percentage"),
+    pageCount: bigint("page_count", { mode: "number" }),
   },
   (t) => [
     primaryKey({ columns: [t.account, t.pluginId, t.mangaId] }),

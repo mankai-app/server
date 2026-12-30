@@ -152,8 +152,10 @@ function progressChange(row: typeof progress.$inferSelect): Change {
         payload: {
           chapterId: row.chapterId!,
           chapterTitle: row.chapterTitle,
+          chapterIndex: row.chapterIndex ?? 0,
+          chapterCount: row.chapterCount ?? 0,
           page: row.page!,
-          percentage: row.percentage ?? 0,
+          pageCount: row.pageCount ?? 0,
         },
       };
 }
@@ -648,8 +650,10 @@ export function createSyncStore(
                 : {
                     chapterId: null,
                     chapterTitle: null,
+                    chapterIndex: null,
+                    chapterCount: null,
                     page: null,
-                    percentage: null,
+                    pageCount: null,
                   }),
             };
 

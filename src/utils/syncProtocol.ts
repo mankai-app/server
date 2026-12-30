@@ -82,8 +82,10 @@ export const mutationSchema = z.union([
     payload: z.strictObject({
       chapterId: id,
       chapterTitle: z.string().max(1024).nullable(),
+      chapterIndex: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      chapterCount: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
       page: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-      percentage: z.number().min(0).max(1),
+      pageCount: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
     }),
   }),
   z.strictObject({
