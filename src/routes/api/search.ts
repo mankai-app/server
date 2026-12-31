@@ -43,7 +43,7 @@ export const Route = createFileRoute("/api/search")({
         }
 
         const rows = await db.query.manga.findMany({
-          columns: { id: true, title: true, status: true },
+          columns: { id: true, title: true, status: true, authors: true },
           where: {
             status: status !== Status.Any ? status : undefined,
             genres:

@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/manga/")({
         const status = parseStatus(params.get("status"));
 
         const rows = await db.query.manga.findMany({
-          columns: { id: true, title: true, status: true },
+          columns: { id: true, title: true, status: true, authors: true },
           where: {
             status: status !== Status.Any ? status : undefined,
             genres:
@@ -83,7 +83,7 @@ export const Route = createFileRoute("/api/manga/")({
         if (ids.length === 0) return Response.json([]);
 
         const rows = await db.query.manga.findMany({
-          columns: { id: true, title: true, status: true },
+          columns: { id: true, title: true, status: true, authors: true },
           where: { id: { in: ids } },
           with: {
             cover: { columns: { id: true } },

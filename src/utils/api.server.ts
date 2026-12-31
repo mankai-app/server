@@ -26,6 +26,7 @@ export interface APIManga {
   cover?: string;
   status?: Status;
   latestChapter?: APIChapter;
+  authors?: string[];
   meta?: string;
 }
 
@@ -44,6 +45,7 @@ export type MangaListRow = {
   id: string;
   title: string | null;
   status: number | null;
+  authors: string[] | null;
   cover: { id: string } | null;
   chapterGroups: {
     chapters: { id: string; title: string | null; locked: boolean }[];
@@ -65,6 +67,7 @@ export function toAPIManga(row: MangaListRow): APIManga {
       locked: latest.locked,
     };
   }
+  if (row.authors?.length) item.authors = row.authors;
   return item;
 }
 
