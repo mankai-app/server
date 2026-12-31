@@ -113,6 +113,7 @@ function collectionChange(row: typeof collections.$inferSelect): Change {
           icon: row.icon,
           color: row.color,
           isPrivate: row.isPrivate,
+          order: row.order ?? 0,
         },
       };
 }
@@ -131,6 +132,7 @@ function savedMangaChange(row: typeof savedManga.$inferSelect): Change {
         action: "upsert",
         payload: {
           updates: row.updates!,
+          updatesDatetime: row.updatesDatetime ?? row.datetime,
           latestChapter: row.latestChapter!,
           collectionId: row.collectionId,
         },
@@ -156,6 +158,7 @@ function progressChange(row: typeof progress.$inferSelect): Change {
           chapterCount: row.chapterCount ?? 0,
           page: row.page!,
           pageCount: row.pageCount ?? 0,
+          recordedDatetime: row.recordedDatetime ?? row.datetime,
         },
       };
 }
@@ -553,7 +556,13 @@ export function createSyncStore(
               ...mutation.key,
               ...(mutation.action === "upsert"
                 ? mutation.payload
-                : { name: null, icon: null, color: null, isPrivate: null }),
+                : {
+                    name: null,
+                    icon: null,
+                    color: null,
+                    isPrivate: null,
+                    order: null,
+                  }),
             };
 
             await tx
@@ -569,7 +578,12 @@ export function createSyncStore(
               ...mutation.key,
               ...(mutation.action === "upsert"
                 ? mutation.payload
-                : { updates: null, latestChapter: null, collectionId: null }),
+                : {
+                    updates: null,
+                    updatesDatetime: null,
+                    latestChapter: null,
+                    collectionId: null,
+                  }),
             };
 
             await tx
@@ -654,6 +668,7 @@ export function createSyncStore(
                     chapterCount: null,
                     page: null,
                     pageCount: null,
+                    recordedDatetime: null,
                   }),
             };
 

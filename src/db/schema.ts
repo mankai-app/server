@@ -208,6 +208,7 @@ export const syncSavedManga = pgTable(
     ...syncItemColumns(),
     mangaId: text("manga_id").notNull(),
     updates: boolean("updates"),
+    updatesDatetime: bigint("updates_datetime", { mode: "number" }),
     latestChapter: jsonb("latest_chapter").$type<LatestChapter>(),
     collectionId: text("collection_id"),
   },
@@ -226,6 +227,7 @@ export const syncCollection = pgTable(
     icon: text("icon"),
     color: text("color"),
     isPrivate: boolean("is_private"),
+    order: bigint("order", { mode: "number" }),
   },
   (t) => [
     primaryKey({ columns: [t.account, t.id] }),
@@ -257,6 +259,7 @@ export const syncProgress = pgTable(
     chapterCount: bigint("chapter_count", { mode: "number" }),
     page: bigint("page", { mode: "number" }),
     pageCount: bigint("page_count", { mode: "number" }),
+    recordedDatetime: bigint("recorded_datetime", { mode: "number" }),
   },
   (t) => [
     primaryKey({ columns: [t.account, t.pluginId, t.mangaId] }),

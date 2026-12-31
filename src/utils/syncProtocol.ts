@@ -24,9 +24,10 @@ const readingTimeKey = z.strictObject({
   hour: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
 });
 const collectionKey = z.strictObject({ id });
+const datetime = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const common = {
   operationId: z.string().min(1).max(128),
-  datetime: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  datetime,
 };
 
 export const latestChapterSchema = z.strictObject({
@@ -58,6 +59,7 @@ export const mutationSchema = z.union([
     key: mangaKey,
     payload: z.strictObject({
       updates: z.boolean(),
+      updatesDatetime: datetime,
       latestChapter: latestChapterSchema,
       collectionId: id.nullable().default(null),
     }),
@@ -72,6 +74,7 @@ export const mutationSchema = z.union([
       icon: z.string().max(16384).nullable().default(null),
       color: z.string().max(64).nullable().default(null),
       isPrivate: z.boolean().nullable().default(null),
+      order: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
     }),
   }),
   z.strictObject({
@@ -86,6 +89,7 @@ export const mutationSchema = z.union([
       chapterCount: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
       page: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
       pageCount: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      recordedDatetime: datetime,
     }),
   }),
   z.strictObject({
