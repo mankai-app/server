@@ -2,13 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { apiAuthMiddleware } from "#/middleware/auth.ts";
 import db from "#/lib/db.server";
-import { Genre, Status } from "#/utils/types.ts";
 import {
   PAGE_SIZE,
-  parseGenre,
-  toAPIManga,
+  buildSortOrder,
+  parseListFilters,
   parsePage,
-  parseStatus,
+  toAPIManga,
   type APIManga,
 } from "#/utils/api.server.ts";
 
@@ -20,15 +19,15 @@ export const Route = createFileRoute("/api/manga/")({
         const params = new URL(request.url).searchParams;
 
         const page = parsePage(params.get("page"));
-        const genre = parseGenre(params.get("genre"));
-        const status = parseStatus(params.get("status"));
+        const { genres, status, sort } = parseListFilters(
+          params.get("filters"),
+        );
 
         const rows = await db.query.manga.findMany({
           columns: { id: true, title: true, status: true, authors: true },
           where: {
-            status: status !== Status.Any ? status : undefined,
-            genres:
-              genre !== Genre.All ? { arrayContains: [genre] } : undefined,
+            status,
+            genres: genres.length > 0 ? { arrayContains: genres } : undefined,
           },
           with: {
             cover: { columns: { id: true } },
@@ -44,8 +43,7 @@ export const Route = createFileRoute("/api/manga/")({
               },
             },
           },
-          // The default list order also serves sortBy=updateTime.
-          orderBy: { updatedAt: "desc", id: "asc" },
+          orderBy: buildSortOrder(sort.field, sort.ascending),
           limit: PAGE_SIZE,
           offset: (page - 1) * PAGE_SIZE,
         });

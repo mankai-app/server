@@ -5,12 +5,11 @@ import { apiAuthMiddleware } from "#/middleware/auth.ts";
 import db from "#/lib/db.server";
 import { apiLogger } from "#/lib/logger.server.ts";
 import { embed } from "#/utils/embedding.server";
-import { Genre, Status } from "#/utils/types.ts";
 import {
   PAGE_SIZE,
-  parseGenre,
+  buildSortOrder,
   parsePage,
-  parseStatus,
+  parseSearchFilters,
   toAPIManga,
 } from "#/utils/api.server.ts";
 
@@ -26,15 +25,15 @@ export const Route = createFileRoute("/api/search")({
           throw new Response("Missing search query", { status: 400 });
         }
         const page = parsePage(params.get("page"));
-        const genre = parseGenre(params.get("genre"));
-        const status = parseStatus(params.get("status"));
-        const isAuthor = params.get("isAuthor") === "true";
-        const sortByUpdateTime = params.get("sortBy") === "updateTime";
+        const { genres, status, isAuthor, sort } = parseSearchFilters(
+          params.get("filters"),
+        );
+        const useEmbedding = !isAuthor && sort.field === "relevance";
         const searchPattern = `%${search}%`;
 
-        // Embedding search ranks the catalog. Date sorting needs title matches.
+        // Embedding search ranks the catalog. Explicit sorting needs title matches.
         let searchEmbedding: number[] | null = null;
-        if (!isAuthor && !sortByUpdateTime) {
+        if (useEmbedding) {
           try {
             searchEmbedding = await embed(search);
           } catch (err) {
@@ -45,13 +44,10 @@ export const Route = createFileRoute("/api/search")({
         const rows = await db.query.manga.findMany({
           columns: { id: true, title: true, status: true, authors: true },
           where: {
-            status: status !== Status.Any ? status : undefined,
-            genres:
-              genre !== Genre.All ? { arrayContains: [genre] } : undefined,
+            status,
+            genres: genres.length > 0 ? { arrayContains: genres } : undefined,
             title:
-              sortByUpdateTime && !isAuthor
-                ? { ilike: searchPattern }
-                : undefined,
+              !useEmbedding && !isAuthor ? { ilike: searchPattern } : undefined,
             RAW: isAuthor
               ? (manga) =>
                   sql`EXISTS (
@@ -77,7 +73,10 @@ export const Route = createFileRoute("/api/search")({
           },
           orderBy: searchEmbedding
             ? (t, { asc }) => asc(cosineDistance(t.embedding, searchEmbedding!))
-            : { updatedAt: "desc", id: "asc" },
+            : buildSortOrder(
+                sort.field === "relevance" ? "updatedAt" : sort.field,
+                sort.ascending,
+              ),
           limit: PAGE_SIZE,
           offset: (page - 1) * PAGE_SIZE,
         });

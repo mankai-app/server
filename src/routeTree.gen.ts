@@ -20,6 +20,7 @@ import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
 import { Route as ApiMangaIndexRouteImport } from './routes/api/manga/index'
 import { Route as AuthedDashboardIndexRouteImport } from './routes/_authed/dashboard/index'
+import { Route as ApiMangaUpdatesRouteImport } from './routes/api/manga/updates'
 import { Route as ApiImageSplatRouteImport } from './routes/api/image/$'
 import { Route as ApiAuthRefreshRouteImport } from './routes/api/auth/refresh'
 import { Route as ApiAuthLoginRouteImport } from './routes/api/auth/login'
@@ -94,6 +95,11 @@ const AuthedDashboardIndexRoute = AuthedDashboardIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AuthedDashboardRoute,
+} as any)
+const ApiMangaUpdatesRoute = ApiMangaUpdatesRouteImport.update({
+  id: '/api/manga/updates',
+  path: '/api/manga/updates',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiImageSplatRoute = ApiImageSplatRouteImport.update({
   id: '/api/image/$',
@@ -215,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/refresh': typeof ApiAuthRefreshRoute
   '/api/image/$': typeof ApiImageSplatRoute
+  '/api/manga/updates': typeof ApiMangaUpdatesRoute
   '/dashboard/': typeof AuthedDashboardIndexRoute
   '/api/manga/': typeof ApiMangaIndexRoute
   '/dashboard/$mangaId/$chapterId': typeof AuthedDashboardMangaIdChapterIdRoute
@@ -246,6 +253,7 @@ export interface FileRoutesByTo {
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/refresh': typeof ApiAuthRefreshRoute
   '/api/image/$': typeof ApiImageSplatRoute
+  '/api/manga/updates': typeof ApiMangaUpdatesRoute
   '/dashboard': typeof AuthedDashboardIndexRoute
   '/api/manga': typeof ApiMangaIndexRoute
   '/dashboard/$mangaId/$chapterId': typeof AuthedDashboardMangaIdChapterIdRoute
@@ -280,6 +288,7 @@ export interface FileRoutesById {
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/refresh': typeof ApiAuthRefreshRoute
   '/api/image/$': typeof ApiImageSplatRoute
+  '/api/manga/updates': typeof ApiMangaUpdatesRoute
   '/_authed/dashboard/': typeof AuthedDashboardIndexRoute
   '/api/manga/': typeof ApiMangaIndexRoute
   '/_authed/dashboard/$mangaId/$chapterId': typeof AuthedDashboardMangaIdChapterIdRoute
@@ -314,6 +323,7 @@ export interface FileRouteTypes {
     | '/api/auth/login'
     | '/api/auth/refresh'
     | '/api/image/$'
+    | '/api/manga/updates'
     | '/dashboard/'
     | '/api/manga/'
     | '/dashboard/$mangaId/$chapterId'
@@ -345,6 +355,7 @@ export interface FileRouteTypes {
     | '/api/auth/login'
     | '/api/auth/refresh'
     | '/api/image/$'
+    | '/api/manga/updates'
     | '/dashboard'
     | '/api/manga'
     | '/dashboard/$mangaId/$chapterId'
@@ -378,6 +389,7 @@ export interface FileRouteTypes {
     | '/api/auth/login'
     | '/api/auth/refresh'
     | '/api/image/$'
+    | '/api/manga/updates'
     | '/_authed/dashboard/'
     | '/api/manga/'
     | '/_authed/dashboard/$mangaId/$chapterId'
@@ -411,6 +423,7 @@ export interface RootRouteChildren {
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
   ApiAuthRefreshRoute: typeof ApiAuthRefreshRoute
   ApiImageSplatRoute: typeof ApiImageSplatRoute
+  ApiMangaUpdatesRoute: typeof ApiMangaUpdatesRoute
   ApiMangaIndexRoute: typeof ApiMangaIndexRoute
   ApiEditChapterOrderRoute: typeof ApiEditChapterOrderRoute
   ApiEditImagesDeleteRoute: typeof ApiEditImagesDeleteRoute
@@ -506,6 +519,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/'
       preLoaderRoute: typeof AuthedDashboardIndexRouteImport
       parentRoute: typeof AuthedDashboardRoute
+    }
+    '/api/manga/updates': {
+      id: '/api/manga/updates'
+      path: '/api/manga/updates'
+      fullPath: '/api/manga/updates'
+      preLoaderRoute: typeof ApiMangaUpdatesRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/image/$': {
       id: '/api/image/$'
@@ -691,6 +711,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthLoginRoute: ApiAuthLoginRoute,
   ApiAuthRefreshRoute: ApiAuthRefreshRoute,
   ApiImageSplatRoute: ApiImageSplatRoute,
+  ApiMangaUpdatesRoute: ApiMangaUpdatesRoute,
   ApiMangaIndexRoute: ApiMangaIndexRoute,
   ApiEditChapterOrderRoute: ApiEditChapterOrderRoute,
   ApiEditImagesDeleteRoute: ApiEditImagesDeleteRoute,
@@ -710,13 +731,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
