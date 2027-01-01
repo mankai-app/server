@@ -112,9 +112,9 @@ export const LIST_FILTERS: Filter[] = [
     choices: {
       values: ["updatedAt", "createdAt", "title"],
       names: {
-        updatedAt: "l10n:updateTime",
-        createdAt: "l10n:createdAt",
-        title: "l10n:title",
+        updatedAt: "l10n:sortByUpdateTime",
+        createdAt: "l10n:sortByCreatedTime",
+        title: "l10n:sortByTitle",
       },
     },
     sort: { supportsDirection: true },
@@ -137,10 +137,10 @@ export const SEARCH_FILTERS: Filter[] = [
     choices: {
       values: ["relevance", "updatedAt", "createdAt", "title"],
       names: {
-        relevance: "l10n:relevance",
-        updatedAt: "l10n:updateTime",
-        createdAt: "l10n:createdAt",
-        title: "l10n:title",
+        relevance: "l10n:sortByRelevance",
+        updatedAt: "l10n:sortByUpdateTime",
+        createdAt: "l10n:sortByCreatedTime",
+        title: "l10n:sortByTitle",
       },
     },
     sort: { supportsDirection: true },
